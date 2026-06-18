@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ID Card Manager – RAJKIY MADHYA VIDYALAYA BHELAHI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+<!-- ╔══════════════════════════════════════════════════════════════╗
+     ║  BACKEND CONFIG — set your Node.js server URL below        ║
+     ╚══════════════════════════════════════════════════════════════╝
+     1. Start the Node.js server: node server.js
+     2. Set API_BASE below to your server address
+        - Local:      http://localhost:3000
+        - Network:    http://192.168.x.x:3000
+        - Production: https://your-domain.com
+-->
+<script>
+  // ▼▼▼ SET YOUR BACKEND URL HERE ▼▼▼
+  const API_BASE = 'http://localhost:3000';
+  // ▲▲▲ END OF CONFIG ▲▲▲
+
+  // API helper — all calls go through Node.js (no CORS issues!)
+  window._api = {
+    async get(path) {
+      const r = await fetch(API_BASE + path);
+      return r.json();
+    },
+    async post(path, body) {
+      const r = await fetch(API_BASE + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return r.json();
+    },
+    async put(path, body) {
+      const r = await fetch(API_BASE + path, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return r.json();
+    },
+    async del(path) {
+      const r = await fetch(API_BASE + path, { method: 'DELETE' });
+      return r.json();
+    }
+  };
+
+  // Check backend is reachable on load
+  window._backendReady = false;
+  window._backendChecked = false;
+  fetch(API_BASE + '/api/health')
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        window._backendReady = true;
+        console.log('✅ Backend connected:', data.project);
+      }
+    })
+    .catch(e => {
+      console.warn('⚠️ Backend not reachable at', API_BASE, '—', e.message);
+    })
+    .finally(() => {
+      window._backendChecked = true;
+      document.dispatchEvent(new Event('firebase-ready'));
+    });
+</script>
+
+<style>
+/* =================== ROOT =================== */
+:root{
+  --pr:#1a3a6b; --prd:#0f2347; --prl:#2d5aa0;
+  --ac:#e8a020; --acl:#f5c842;
+  --dg:#c0392b; --ok:#27ae60;
+  --sf:#f0f4ff; --sf2:#e8edf8;
+  --tx:#1a1a2e; --txl:#5a6a8a;
+  --bd:#c8d4e8; --wh:#ffffff;
+  --sh:0 8px 32px rgba(26,58,107,.18);
+  --r:12px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans',sans-serif;background:linear-gradient(135deg,#0f2347,#1a3a6b 40%,#0d4f8a);min-height:100vh;color:var(--tx)}
+
+/* =================== LOGIN =================== */
+#login-screen{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f2347,#1a3a6b 50%,#0d4f8a)}
+.lc{background:#fff;border-radius:18px;padding:44px 38px;width:100%;max-width:390px;box-shadow:0 24px 64px rgba(0,0,0,.45);text-align:center}
+.lc-icon{font-size:54px;margin-bottom:14px}
+.lc-title{font-family:'Baloo 2',sans-serif;font-size:21px;font-weight:800;color:var(--pr);margin-bottom:4px}
+.lc-sub{font-size:12px;color:var(--txl);margin-bottom:30px}
+.lc label{display:block;text-align:left;font-size:12px;font-weight:700;color:var(--pr);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px}
+.lc input{width:100%;border:2px solid var(--bd);border-radius:10px;padding:13px 16px;font-size:16px;font-family:'Noto Sans',sans-serif;outline:none;transition:border .2s;color:var(--tx);background:var(--sf)}
+.lc input:focus{border-color:var(--prl);background:#fff}
+.lc-btn{width:100%;margin-top:18px;background:linear-gradient(135deg,var(--pr),var(--prl));color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:700;font-family:'Noto Sans',sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(26,58,107,.3);transition:all .2s}
+.lc-btn:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(26,58,107,.4)}
+.lc-err{color:var(--dg);font-size:13px;font-weight:600;margin-top:10px;display:none}
+
+/* =================== TOPBAR =================== */
+.topbar{background:linear-gradient(90deg,#0f2347,#1a3a6b);border-bottom:3px solid var(--ac);padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 4px 24px rgba(0,0,0,.3)}
+.tb-brand{display:flex;align-items:center;gap:12px}
+.tb-logo{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(232,160,32,.4))}
+.tb-title{font-family:'Baloo 2',sans-serif;font-size:clamp(13px,2vw,18px);font-weight:700;color:#fff;line-height:1.2}
+.tb-sub{font-size:10px;color:var(--acl);font-weight:500;letter-spacing:1px;text-transform:uppercase}
+.tb-nav{display:flex;gap:4px}
+.nb{background:transparent;border:1.5px solid rgba(255,255,255,.2);color:rgba(255,255,255,.8);padding:6px 14px;border-radius:8px;font-size:13px;font-family:'Noto Sans',sans-serif;cursor:pointer;transition:all .2s;font-weight:500}
+.nb:hover,.nb.active{background:var(--ac);border-color:var(--ac);color:#000;font-weight:700}
+.nb.danger{border-color:rgba(255,100,100,.4)}
+.nb.danger:hover{background:var(--dg);border-color:var(--dg);color:#fff}
+
+/* =================== LAYOUT =================== */
+.app{max-width:1500px;margin:0 auto;padding:24px 16px}
+.tp{display:none}.tp.active{display:block}
+
+/* =================== PANEL =================== */
+.panel{background:#fff;border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.ph{background:linear-gradient(90deg,var(--pr),var(--prl));color:#fff;padding:16px 24px;display:flex;align-items:center;gap:12px}
+.ph h2{font-family:'Baloo 2',sans-serif;font-size:18px;font-weight:700}
+.ph .badge{background:var(--ac);color:#000;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.5px}
+.pb{padding:24px}
+
+/* =================== GRID =================== */
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:960px){.mg{grid-template-columns:1fr}}
+
+/* =================== SECTION LABEL =================== */
+.sl{font-family:'Baloo 2',sans-serif;font-size:13px;font-weight:700;color:var(--pr);text-transform:uppercase;letter-spacing:1.5px;padding:10px 0 6px;border-bottom:2px solid var(--sf2);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sl::before{content:'';display:block;width:4px;height:16px;background:var(--ac);border-radius:2px}
+
+/* =================== FORM =================== */
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.fr.t3{grid-template-columns:1fr 1fr 1fr}
+.fr.t4{grid-template-columns:1fr 1fr 1fr 1fr}
+.fr.f1{grid-template-columns:1fr}
+@media(max-width:500px){.fr,.fr.t3,.fr.t4{grid-template-columns:1fr}}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fg label{font-size:12px;font-weight:700;color:var(--pr);text-transform:uppercase;letter-spacing:.8px}
+.fg input,.fg select,.fg textarea{border:1.5px solid var(--bd);border-radius:8px;padding:9px 12px;font-size:14px;font-family:'Noto Sans',sans-serif;color:var(--tx);background:var(--sf);transition:border .2s,box-shadow .2s;outline:none;text-transform:uppercase}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--prl);box-shadow:0 0 0 3px rgba(45,90,160,.12);background:#fff}
+.fg textarea{resize:vertical;min-height:58px}
+
+/* =================== SHARED INFO BOX =================== */
+.shared-box{background:linear-gradient(135deg,#fff8e8,#fff3d0);border:2px solid var(--ac);border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.shared-box-title{font-family:'Baloo 2',sans-serif;font-size:13px;font-weight:800;color:#7a4d00;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+/* =================== STUDENT TABS =================== */
+.stabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.stab{background:var(--sf2);border:2px solid var(--bd);border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;color:var(--txl);transition:all .2s;font-family:'Baloo 2',sans-serif;white-space:nowrap}
+.stab.active{background:var(--pr);border-color:var(--pr);color:#fff}
+.stab.filled{border-color:var(--ok);color:var(--ok)}
+.stab.filled.active{background:var(--ok);border-color:var(--ok);color:#fff}
+
+/* =================== PHOTO ZONE =================== */
+.pz{width:108px;height:128px;border:2.5px dashed var(--bd);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:var(--sf);transition:all .2s;position:relative;overflow:hidden;flex-shrink:0}
+.pz:hover{border-color:var(--prl);background:#e8edf8}
+.pz img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.pz .pi{font-size:28px;color:var(--bd)}
+.pz .pt{font-size:10px;color:var(--txl);text-align:center;padding:4px;font-weight:600;margin-top:4px}
+.pr-row{display:flex;gap:16px;align-items:flex-start}
+.pr-det{flex:1;display:flex;flex-direction:column;gap:10px}
+
+/* =================== BUTTONS =================== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 20px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;border:none;transition:all .2s;font-family:'Noto Sans',sans-serif;letter-spacing:.3px}
+.btn-pr{background:linear-gradient(135deg,var(--pr),var(--prl));color:#fff;box-shadow:0 4px 14px rgba(26,58,107,.3)}
+.btn-pr:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(26,58,107,.4)}
+.btn-ac{background:linear-gradient(135deg,var(--ac),var(--acl));color:#000;box-shadow:0 4px 14px rgba(232,160,32,.3)}
+.btn-ac:hover{transform:translateY(-1px)}
+.btn-ok{background:var(--ok);color:#fff}
+.btn-ok:hover{background:#229954;transform:translateY(-1px)}
+.btn-dg{background:var(--dg);color:#fff}
+.btn-dg:hover{background:#a93226;transform:translateY(-1px)}
+.btn-ol{background:transparent;border:2px solid var(--pr);color:var(--pr)}
+.btn-ol:hover{background:var(--pr);color:#fff}
+.btn-sm{padding:6px 13px;font-size:12px}
+.btn-lg{padding:13px 28px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
+.ar{display:flex;flex-wrap:wrap;gap:10px;padding:16px 24px;background:var(--sf);border-top:1px solid var(--bd);align-items:center}
+.sr{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:13px 24px;background:var(--sf2);border-top:1px solid var(--bd)}
+.sr label{font-size:13px;font-weight:700;color:var(--pr)}
+.sr select{border:1.5px solid var(--bd);border-radius:8px;padding:7px 12px;font-size:13px;font-family:'Noto Sans',sans-serif;background:#fff;color:var(--tx);cursor:pointer}
+
+/* =================== PREVIEW PANEL =================== */
+.prev-sec{background:#0f1f3d;border-radius:var(--r);padding:20px;min-height:400px}
+.prev-title{color:var(--ac);font-family:'Baloo 2',sans-serif;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.prev-grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:flex-start}
+
+/* =================== ID CARD =================== */
+.ic-wrap{position:relative}
+.ic-lbl{text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.45);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+.id-card{width:204px;height:323px;position:relative;overflow:hidden;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);background:#fff;flex-shrink:0;display:flex;flex-direction:column}
+.id-card .cbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.id-card .cc{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;background:linear-gradient(180deg,rgba(10,30,70,.92) 0%,rgba(10,30,70,.85) 18%,rgba(255,255,255,.97) 18%)}
+.c-hdr{padding:6px 8px 5px;display:flex;align-items:center;gap:6px;min-height:58px}
+.c-hdr .logo{width:38px;height:38px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))}
+.c-hdr-txt{flex:1;text-align:center}
+.c-sn{font-family:'Baloo 2',sans-serif;font-size:8.5px;font-weight:800;color:#fff;line-height:1.2;text-transform:uppercase;letter-spacing:.3px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.c-sn-hi{font-size:9px;color:var(--acl);font-weight:700;margin-bottom:1px}
+.c-addr{font-size:6.5px;color:rgba(255,255,255,.85);margin-top:2px;font-weight:500;letter-spacing:.2px}
+.c-badge{background:var(--ac);color:#000;font-size:7px;font-weight:800;padding:2px 6px;border-radius:3px;text-transform:uppercase;letter-spacing:1px;text-align:center;margin-top:2px}
+.c-body{flex:1;display:flex;flex-direction:column;padding:6px 8px;background:rgba(255,255,255,.97)}
+.c-pr{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:4px}
+.c-photo{width:62px;height:72px;border:2px solid var(--pr);border-radius:4px;object-fit:cover;flex-shrink:0;background:#e8edf8;display:block}
+.c-photo-ph{width:62px;height:72px;border:2px dashed var(--bd);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#f0f4ff;font-size:22px;color:var(--bd)}
+.c-dets{width:100%;display:flex;flex-direction:column;gap:1.5px}
+.c-dr{display:flex;align-items:flex-start;font-size:6.8px;line-height:1.4}
+.cdl{font-weight:700;color:var(--prd);min-width:44px;flex-shrink:0;text-transform:uppercase;letter-spacing:.2px}
+.cds{color:var(--pr);margin:0 2px;font-weight:700}
+.cdv{color:#222;font-weight:500;word-break:break-word}
+.cdv.nv{color:var(--dg);font-weight:700;text-transform:uppercase;font-size:7px}
+.c-ftr{padding:5px 8px 7px;display:flex;align-items:center;justify-content:flex-end;border-top:1px solid rgba(26,58,107,.15);background:rgba(240,244,255,.95);min-height:74px}
+.c-ftr-lbl{font-size:6px;font-weight:700;color:var(--prd);text-align:center;text-transform:uppercase;letter-spacing:.5px}
+
+/* =================== DASHBOARD =================== */
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;padding:24px}
+.rc{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 12px rgba(26,58,107,.1);border-left:4px solid var(--pr);transition:all .2s;display:flex;flex-direction:column;gap:10px}
+.rc:hover{box-shadow:0 6px 24px rgba(26,58,107,.18);transform:translateY(-2px)}
+.rc-hdr{display:flex;align-items:center;gap:10px}
+.rc-av{width:44px;height:52px;border-radius:6px;border:2px solid var(--pr);background:var(--sf);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--bd);overflow:hidden}
+.rc-av img{width:100%;height:100%;object-fit:cover}
+.rc-name{font-family:'Baloo 2',sans-serif;font-size:15px;font-weight:800;color:var(--dg)}
+.rc-meta{font-size:11px;color:var(--txl);margin-top:2px}
+.rc-det{font-size:12px;color:var(--tx);line-height:1.7}
+.rc-det span{color:var(--txl);font-weight:600}
+.rc-fn{background:var(--sf);border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;color:var(--pr);word-break:break-all;letter-spacing:.3px;border:1px solid var(--bd)}
+.rc-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+
+/* =================== STATS =================== */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:0;padding:20px 24px 16px}
+.sc{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 2px 12px rgba(26,58,107,.1);border-top:3px solid var(--pr);text-align:center}
+.sn{font-family:'Baloo 2',sans-serif;font-size:28px;font-weight:800;color:var(--pr);line-height:1}
+.sl2{font-size:11px;color:var(--txl);font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin-top:4px}
+
+/* =================== SEARCH BAR =================== */
+.sbar{display:flex;gap:10px;flex-wrap:wrap;padding:16px 24px;background:var(--sf);border-bottom:1px solid var(--bd)}
+.sbar input,.sbar select{flex:1;min-width:150px;border:1.5px solid var(--bd);border-radius:8px;padding:9px 12px;font-size:13px;font-family:'Noto Sans',sans-serif;outline:none;background:#fff;transition:border .2s}
+.sbar input:focus,.sbar select:focus{border-color:var(--prl)}
+
+/* =================== MODAL =================== */
+.mo{position:fixed;inset:0;z-index:600;background:rgba(10,25,50,.72);display:none;align-items:center;justify-content:center;padding:16px}
+.mo.show{display:flex}
+.md{background:#fff;border-radius:16px;width:100%;max-width:660px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.md-hdr{background:linear-gradient(90deg,var(--pr),var(--prl));color:#fff;padding:16px 24px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between}
+.md-hdr h3{font-family:'Baloo 2',sans-serif;font-size:18px;font-weight:700}
+.md-close{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+.md-body{padding:24px}
+.md-foot{padding:14px 24px;background:var(--sf);border-top:1px solid var(--bd);display:flex;gap:10px;justify-content:flex-end}
+
+/* =================== TOAST =================== */
+#tc{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--prd);color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,.3);display:flex;align-items:center;gap:8px;animation:sIn .3s ease;max-width:320px}
+.toast.ok{border-left:4px solid var(--ok)}.toast.err{border-left:4px solid var(--dg)}.toast.inf{border-left:4px solid var(--ac)}
+@keyframes sIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* =================== LOADING =================== */
+#lov{position:fixed;inset:0;z-index:9998;background:rgba(10,25,50,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#lov.show{display:flex}
+.lsp{width:48px;height:48px;border:4px solid rgba(255,255,255,.2);border-top-color:var(--ac);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#lov p{color:#fff;font-weight:600;font-size:15px}
+
+/* =================== MISC =================== */
+.ib{background:linear-gradient(135deg,#e8f0fe,#dce7ff);border:1.5px solid #b8ccf8;border-radius:10px;padding:12px 16px;font-size:13px;color:var(--prd);margin-bottom:16px;display:flex;gap:10px;align-items:flex-start}
+.ib .ico{font-size:18px;flex-shrink:0}
+.empty{text-align:center;padding:60px 24px;color:var(--txl)}
+.empty .ico{font-size:48px;margin-bottom:12px}
+.empty h3{font-size:18px;font-weight:700;color:var(--pr);margin-bottom:6px}
+.cfg-warn{background:#fff8e1;border:2px solid var(--ac);border-radius:10px;padding:16px 20px;margin:16px 24px;font-size:13px;color:#7a4d00;line-height:1.7}
+.cfg-warn code{background:#f5e8b0;padding:2px 6px;border-radius:4px;font-size:12px}
+#prz{position:fixed;top:-9999px;left:-9999px;z-index:-1;pointer-events:none}
+@media(max-width:600px){.tb-nav .nb:not(.active) span{display:none}.pb{padding:16px}}
+
+/* =================== FILES VIEW =================== */
+.fd-grid{display:flex;flex-wrap:wrap;gap:16px;padding:24px;justify-content:flex-start;background:var(--sf);border-radius:0 0 var(--r) var(--r)}
+.fc-item{position:relative}
+.fc-acts{position:absolute;top:4px;right:4px;display:flex;gap:4px;z-index:5}
+.fc-acts button{background:rgba(255,255,255,.95);border:1px solid var(--bd);border-radius:6px;width:26px;height:26px;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:all .15s}
+.fc-acts button:hover{background:var(--sf2);transform:translateY(-1px)}
+.fd-hdr-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ LOGIN ══════════════════ -->
+<div id="login-screen">
+  <div class="lc">
+    <div class="lc-icon">🏫</div>
+    <div class="lc-title">RAJKIY MADHYA VIDYALAYA</div>
+    <div class="lc-sub">ID Card Management System · Admin Login</div>
+    <label>Admin Password</label>
+    <input type="password" id="lpwd" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()">
+    <div class="lc-err" id="lerr">❌ Incorrect password. Try again.</div>
+    <button class="lc-btn" onclick="doLogin()">🔐 Login</button>
+    <p style="margin-top:14px;font-size:11px;color:var(--txl)">Default password: <code style="background:var(--sf);padding:2px 6px;border-radius:4px">admin123</code></p>
+  </div>
+</div>
+
+<!-- ══════════════════ MAIN APP ══════════════════ -->
+<div id="main-app" style="display:none">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="tb-brand">
+    <img src="logo.png" class="tb-logo" alt="" onerror="this.style.display='none'">
+    <div>
+      <div class="tb-title">RAJKIY MADHYA VIDYALAYA BHELAHI</div>
+      <div class="tb-sub">ID Card Management System</div>
+    </div>
+  </div>
+  <div class="tb-nav">
+    <button class="nb active" onclick="showTab('dashboard')" id="nb-dashboard">🗂️ Dashboard</button>
+    <button class="nb" onclick="showTab('files')" id="nb-files">📁 Files</button>
+    <button class="nb" onclick="showTab('generator')" id="nb-generator">➕ New Batch</button>
+    <button class="nb danger" onclick="doLogout()">🔓 Logout</button>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="lov"><div class="lsp"></div><p id="ltxt">Processing...</p></div>
+<!-- TOAST -->
+<div id="tc"></div>
+<!-- PDF RENDER ZONE -->
+<div id="prz"></div>
+
+<div class="app">
+
+<!-- ══════════════ DASHBOARD TAB ══════════════ -->
+<div id="tab-dashboard" class="tp active">
+  <div class="panel">
+    <div class="ph">
+      <span>🗂️</span><h2>Student ID Card Records</h2>
+      <span class="badge" id="total-badge">0 Records</span>
+    </div>
+    <div class="stats">
+      <div class="sc"><div class="sn" id="st-tot">0</div><div class="sl2">Total Students</div></div>
+      <div class="sc" style="border-top-color:var(--ok)"><div class="sn" id="st-today" style="color:var(--ok)">0</div><div class="sl2">Added Today</div></div>
+      <div class="sc" style="border-top-color:var(--ac)"><div class="sn" id="st-cls" style="color:var(--ac)">0</div><div class="sl2">Classes</div></div>
+      <div class="sc" style="border-top-color:var(--dg)"><div class="sn" id="st-ph" style="color:var(--dg)">0</div><div class="sl2">With Photo</div></div>
+    </div>
+    <div class="sbar">
+      <input type="text" id="s-search" placeholder="🔍 Search name, roll no, file name..." oninput="filterDash()">
+      <select id="s-cls" onchange="filterDash()">
+        <option value="">All Classes</option>
+        <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+        <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+        <option>11</option><option>12</option>
+      </select>
+      <button class="btn btn-pr btn-sm" onclick="loadRecords()">🔄 Refresh</button>
+      <button class="btn btn-ac btn-sm" onclick="showTab('generator')">➕ New Batch</button>
+    </div>
+    <div id="dash-grid" class="dash-grid">
+      <div style="grid-column:1/-1" class="empty"><div class="ico">⏳</div><h3>Loading…</h3></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ FILES TAB (grouped by File Name) ══════════════ -->
+<div id="tab-files" class="tp">
+  <div class="panel">
+    <div class="ph">
+      <span>📁</span><h2>ID Card Files</h2>
+      <span class="badge" id="files-badge">0 Files</span>
+    </div>
+    <div class="ib">
+      <span class="ico">ℹ️</span>
+      <div>Every batch you save is grouped here by its <strong>File Name</strong>. Open a file to view it split into print-ready pages of 9 students each — matching the 3×3 layout on an A4 sheet.</div>
+    </div>
+    <div id="files-grid" class="dash-grid">
+      <div style="grid-column:1/-1" class="empty"><div class="ico">⏳</div><h3>Loading…</h3></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ FILE DETAIL TAB (9 students per page) ══════════════ -->
+<div id="tab-filedetail" class="tp">
+  <div class="panel">
+    <div class="ph">
+      <button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.4)" onclick="showTab('files')">⬅ Back</button>
+      <span>📁</span><h2 id="fd-title">File</h2>
+      <span class="badge" id="fd-badge">0 Students</span>
+    </div>
+    <div class="sr fd-hdr-row" id="fd-pagetabs"></div>
+    <div class="ar">
+      <button class="btn btn-pr btn-sm" onclick="openFileMeta()">✏️ Edit File Info</button>
+      <button class="btn btn-ac btn-sm" onclick="genPagePDF()">📥 Print This Page (9)</button>
+      <button class="btn btn-ac btn-sm" onclick="genFilePDF()">📥 Generate Full File PDF</button>
+    </div>
+    <div id="fd-grid" class="fd-grid"></div>
+  </div>
+</div>
+
+<!-- ══════════════ GENERATOR TAB ══════════════ -->
+<div id="tab-generator" class="tp">
+  <div class="mg">
+
+    <!-- LEFT: FORM -->
+    <div>
+      <div class="panel">
+        <div class="ph">
+          <span>📝</span>
+          <h2>Batch ID Card Entry</h2>
+          <span class="badge">45 Students</span>
+        </div>
+        <div class="pb">
+
+          <!-- SHARED FIELDS (entered once for whole batch) -->
+          <div class="shared-box">
+            <div class="shared-box-title">📌 Shared Batch Fields — Enter Once</div>
+            <div class="fr t4" style="margin-bottom:10px">
+              <div class="fg">
+                <label>File Name</label>
+                <input type="text" id="c-file" placeholder="CLASS10A_2024" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'_')">
+              </div>
+              <div class="fg">
+                <label>Class</label>
+                <select id="c-cls" onchange="updateAllPrev()">
+                  <option value="">Select</option>
+                  <option>1</option><option>2</option><option>3</option><option>4</option>
+                  <option>5</option><option>6</option><option>7</option><option>8</option>
+                  <option>9</option><option>10</option><option>11</option><option>12</option>
+                </select>
+              </div>
+              <div class="fg">
+                <label>Section</label>
+                <input type="text" id="c-sec" placeholder="A" maxlength="3" oninput="this.value=this.value.toUpperCase();updateAllPrev()">
+              </div>
+              <div class="fg">
+                <label>Batch Size</label>
+                <select id="c-bsz" onchange="resizeBatch()">
+                  <option value="1">1</option><option value="5">5</option><option value="10">10</option>
+                  <option value="15">15</option><option value="20">20</option><option value="25">25</option>
+                  <option value="30">30</option><option value="35">35</option><option value="40">40</option>
+                  <option value="45" selected>45</option>
+                </select>
+              </div>
+            </div>
+            <div class="fr f1">
+              <div class="fg">
+                <label>Address (Common for all)</label>
+                <textarea id="c-addr" rows="2" placeholder="Village, District, State" oninput="this.value=this.value.toUpperCase();updateAllPrev()">BHELAHI, RAXAUL, EAST CHAMPARAN, BIHAR</textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- STUDENT TABS -->
+          <div class="sl">Individual Student Details</div>
+          <div id="stabs" class="stabs"></div>
+
+          <!-- STUDENT FORM -->
+          <div id="sform"></div>
+        </div>
+
+        <!-- PDF SETTINGS -->
+        <div class="sr">
+          <label>📄 Format:</label>
+          <select id="pdf-fmt">
+            <option value="a4p" selected>A4 Portrait</option>
+            <option value="a4l">A4 Landscape</option>
+          </select>
+          <span style="font-size:12px;color:var(--txl);font-weight:600">📌 9 cards per A4 page (3×3)</span>
+        </div>
+
+        <!-- ACTIONS -->
+        <div class="ar">
+          <button class="btn btn-pr btn-lg" onclick="saveAllToFirebase()">☁️ Save All to Firebase</button>
+          <button class="btn btn-ac btn-lg" onclick="generatePDF()">📥 Generate PDF (9/page)</button>
+          <button class="btn btn-ol" onclick="resetBatch()">🔄 Reset</button>
+          <div style="margin-left:auto;font-size:12px;color:var(--txl);font-weight:600" id="bid-disp"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: LIVE PREVIEW -->
+    <div>
+      <div class="prev-sec">
+        <div class="prev-title">👁️ Live Preview</div>
+        <div id="prev-grid" class="prev-grid"></div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /generator tab -->
+
+</div><!-- /app -->
+</div><!-- /main-app -->
+
+<!-- ══════════════ EDIT MODAL ══════════════ -->
+<div class="mo" id="edit-mo">
+  <div class="md" style="max-width:700px">
+    <div class="md-hdr">
+      <h3>✏️ Edit Student Record</h3>
+      <button class="md-close" onclick="closeMo('edit-mo')">✕</button>
+    </div>
+    <div class="md-body">
+      <!-- Shared fields (editable in modal too) -->
+      <div class="shared-box" style="margin-bottom:16px">
+        <div class="shared-box-title">📌 Shared Fields</div>
+        <div class="fr t3" style="margin-bottom:10px">
+          <div class="fg"><label>File Name</label><input type="text" id="em-file" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'_')"></div>
+          <div class="fg"><label>Class</label>
+            <select id="em-cls"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+          </div>
+          <div class="fg"><label>Section</label><input type="text" id="em-sec" maxlength="3" oninput="this.value=this.value.toUpperCase()"></div>
+        </div>
+        <div class="fr f1"><div class="fg"><label>Address</label><textarea id="em-addr" rows="2" oninput="this.value=this.value.toUpperCase()"></textarea></div></div>
+      </div>
+      <!-- Student fields -->
+      <div class="sl">Student Details</div>
+      <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:12px">
+        <div class="pz" onclick="document.getElementById('em-photo-inp').click()" id="em-pz" style="width:95px;height:115px">
+          <div class="pi">📷</div><div class="pt">Change photo</div>
+        </div>
+        <input type="file" id="em-photo-inp" accept="image/*" style="display:none" onchange="handleEditPhoto(event)">
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <div class="fg"><label>Student Name</label><input type="text" id="em-name" oninput="this.value=this.value.toUpperCase()" style="font-weight:700;color:var(--dg)"></div>
+          <div class="fr">
+            <div class="fg"><label>Roll No</label><input type="text" id="em-roll" oninput="this.value=this.value.toUpperCase()"></div>
+            <div class="fg"><label>Date of Birth</label><input type="date" id="em-dob"></div>
+          </div>
+        </div>
+      </div>
+      <div class="fr">
+        <div class="fg"><label>Mother's Name</label><input type="text" id="em-mother" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="fg"><label>Father's Name</label><input type="text" id="em-father" oninput="this.value=this.value.toUpperCase()"></div>
+      </div>
+      <div class="fr f1" style="margin-top:10px">
+        <div class="fg"><label>Mobile No</label><input type="tel" id="em-mobile" maxlength="10"></div>
+      </div>
+    </div>
+    <div class="md-foot">
+      <button class="btn btn-ol" onclick="closeMo('edit-mo')">Cancel</button>
+      <button class="btn btn-pr" onclick="saveEdit()">💾 Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ DELETE MODAL ══════════════ -->
+<div class="mo" id="del-mo">
+  <div class="md" style="max-width:400px">
+    <div class="md-hdr" style="background:linear-gradient(90deg,var(--dg),#e74c3c)">
+      <h3>🗑️ Delete Record</h3>
+      <button class="md-close" onclick="closeMo('del-mo')">✕</button>
+    </div>
+    <div class="md-body" style="text-align:center;padding:32px">
+      <div style="font-size:48px;margin-bottom:12px">⚠️</div>
+      <h3 style="color:var(--dg);margin-bottom:8px">Are you sure?</h3>
+      <p style="color:var(--txl);font-size:13px;margin-bottom:12px">Permanently delete:</p>
+      <div class="rc-fn" id="del-name" style="text-align:center;margin-bottom:16px"></div>
+      <p style="color:var(--txl);font-size:12px">This cannot be undone.</p>
+    </div>
+    <div class="md-foot">
+      <button class="btn btn-ol" onclick="closeMo('del-mo')">Cancel</button>
+      <button class="btn btn-dg" onclick="confirmDelete()">🗑️ Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ EDIT FILE INFO MODAL (bulk, applies to all students in a file) ══════════════ -->
+<div class="mo" id="filemeta-mo">
+  <div class="md" style="max-width:540px">
+    <div class="md-hdr">
+      <h3>✏️ Edit File Info</h3>
+      <button class="md-close" onclick="closeMo('filemeta-mo')">✕</button>
+    </div>
+    <div class="md-body">
+      <div class="ib"><span class="ico">ℹ️</span><div>These fields are shared across the whole file — saving here updates <strong>all students</strong> in this file at once.</div></div>
+      <div class="fr t3" style="margin-bottom:10px">
+        <div class="fg"><label>File Name</label><input type="text" id="fm-file" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'_')"></div>
+        <div class="fg"><label>Class</label>
+          <select id="fm-cls"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+        </div>
+        <div class="fg"><label>Section</label><input type="text" id="fm-sec" maxlength="3" oninput="this.value=this.value.toUpperCase()"></div>
+      </div>
+      <div class="fr f1"><div class="fg"><label>Address</label><textarea id="fm-addr" rows="2" oninput="this.value=this.value.toUpperCase()"></textarea></div></div>
+    </div>
+    <div class="md-foot">
+      <button class="btn btn-ol" onclick="closeMo('filemeta-mo')">Cancel</button>
+      <button class="btn btn-pr" onclick="saveFileMeta()">💾 Save to All Students</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+<script>
+/* ───────────────────────────────────────────
+   CONSTANTS & STATE
+─────────────────────────────────────────── */
+const PASS = 'admin123'; // ← change your password here
+const CFG = {
+  SCHOOL_NAME:'RAJKIY MADHYA VIDYALAYA BHELAHI',
+  SCHOOL_HI:'राजकीय मध्य विद्यालय भेलही',
+  ADDR_DEFAULT:'BHELAHI, RAXAUL, EAST CHAMPARAN, BIHAR',
+  BG:'background.png', LOGO:'logo.png', SIGN:'sign.png', STAMP:'stamp.png'
+};
+
+let students = [];      // array of per-student data
+let batchSz  = 45;
+let activeSt = 0;
+let batchId  = genBId();
+let allRecs  = [];
+let editDocId      = null;
+let editPhotoB64   = null;   // current photo: https URL (existing) or data: URL (new pick)
+let editPhotoChanged = false; // true only when user picked a NEW photo in the edit modal
+let delDocId    = null;
+let curFile     = null;   // currently open file name in File Detail view
+let curPage     = 1;      // currently open page (9 students per page) in File Detail view
+
+/* ───────────────────────────────────────────
+   LOGIN / LOGOUT
+─────────────────────────────────────────── */
+function doLogin(){
+  const p=document.getElementById('lpwd').value;
+  const e=document.getElementById('lerr');
+  if(p===PASS){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('main-app').style.display='block';
+    e.style.display='none';
+    waitFB(()=>loadRecords());
+    init();
+  } else { e.style.display='block'; document.getElementById('lpwd').value=''; document.getElementById('lpwd').focus(); }
+}
+function doLogout(){
+  document.getElementById('main-app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('lpwd').value='';
+}
+
+/* ───────────────────────────────────────────
+   FIREBASE HELPERS
+─────────────────────────────────────────── */
+function waitFB(cb){
+  if(window._backendChecked !== undefined && window._backendChecked){ cb(); return; }
+  let called=false;
+  const handler=()=>{ if(!called){called=true; cb();} };
+  document.addEventListener('firebase-ready', handler, {once:true});
+  setTimeout(()=>{ if(!called){called=true; cb();} }, 4000);
+}
+function fbOk(){
+  return window._backendReady === true;
+}
+
+/* ───────────────────────────────────────────
+   LOAD RECORDS
+─────────────────────────────────────────── */
+async function loadRecords(){
+  if(!fbOk()){ demoRecs(); return; }
+  showLd('Loading from server…');
+  try{
+    const data = await window._api.get('/api/records');
+    if(!data.success) throw new Error(data.error);
+    allRecs = data.records;
+    hideLd();
+    renderDash(allRecs);
+    renderFilesGrid(allRecs);
+    if(curFile) renderFileDetail();
+    updateStats(allRecs);
+    toast(`✅ Connected · ${allRecs.length} record(s) loaded`, 'ok');
+  }catch(e){
+    hideLd();
+    console.error(e);
+    toast('Server error: '+e.message, 'err');
+    demoRecs();
+  }
+}
+
+function demoRecs(){
+  allRecs=[];
+  renderDash(allRecs);
+  renderFilesGrid(allRecs);
+  updateStats(allRecs);
+  const g=document.getElementById('dash-grid');
+  const isConfigured=fbOk();
+  if(!isConfigured){
+    g.innerHTML=`<div style="grid-column:1/-1">
+      <div class="cfg-warn">
+        <strong>⚙️ Firebase Not Configured</strong><br><br>
+        Open this HTML file and replace <code>YOUR_API_KEY</code>, <code>YOUR_PROJECT_ID</code> etc. in the
+        <code>&lt;script type="module"&gt;</code> block at the top with your actual Firebase project credentials.<br><br>
+        📖 Steps: <strong>console.firebase.google.com → Add App → Web → copy config</strong>
+      </div>
+      <div class="empty"><div class="ico">📭</div><h3>No Records Yet</h3>
+        <p>Configure Firebase then click "New Batch" to start.</p>
+        <button class="btn btn-pr" style="margin-top:16px" onclick="showTab('generator')">➕ New Batch</button>
+      </div></div>`;
+  } else {
+    g.innerHTML=`<div style="grid-column:1/-1" class="empty"><div class="ico">📭</div><h3>No Records Yet</h3><p>Firebase is connected. Click "New Batch" to add your first students.</p><button class="btn btn-pr" style="margin-top:16px" onclick="showTab('generator')">➕ New Batch</button></div>`;
+  }
+}
+
+/* ───────────────────────────────────────────
+   SAVE BATCH TO FIREBASE
+─────────────────────────────────────────── */
+async function saveAllToFirebase(){
+  saveActiveSt();
+  const fn=document.getElementById('c-file').value.trim();
+  if(!fn){toast('Enter a File Name first!','err');return;}
+  const filled=students.filter(s=>s.name.trim());
+  if(!filled.length){toast('Enter at least one student name!','err');return;}
+  if(!fbOk()){toast('Backend server not connected!','err');return;}
+
+  showLd(`Saving ${filled.length} student(s)…`);
+  const com=getCommon();
+
+  try{
+    // Build student list with common fields + photo
+    const payload = filled.map(s=>({
+      filename: fn,
+      cls:     com.cls,
+      section: com.sec,
+      address: com.addr,
+      name:    s.name,
+      mother:  s.mother,
+      father:  s.father,
+      rollNo:  s.rollNo,
+      dob:     s.dob,
+      mobile:  s.mobile,
+      photoB64: s.photoB64 || null
+    }));
+
+    updLd(`Uploading ${filled.length} student(s) to server… (photos included)`);
+    const data = await window._api.post('/api/batch', { students: payload });
+
+    hideLd();
+    if(data.success){
+      toast(`✅ ${data.saved} student(s) saved!`, 'ok');
+      await loadRecords();
+      showTab('dashboard');
+    } else {
+      toast('Save failed: '+(data.error||'unknown error'), 'err');
+    }
+  }catch(e){
+    hideLd();
+    console.error(e);
+    toast('Save failed: '+e.message, 'err');
+  }
+}
+
+/* ───────────────────────────────────────────
+   DASHBOARD RENDER
+─────────────────────────────────────────── */
+function renderDash(recs){
+  const g=document.getElementById('dash-grid');
+  document.getElementById('total-badge').textContent=`${recs.length} Records`;
+  if(!recs.length){
+    g.innerHTML=`<div style="grid-column:1/-1" class="empty"><div class="ico">📭</div><h3>No Records Found</h3><p>Create a new batch to get started.</p><button class="btn btn-pr" style="margin-top:16px" onclick="showTab('generator')">➕ New Batch</button></div>`;
+    return;
+  }
+  g.innerHTML=recs.map(r=>{
+    const ph=r.photoURL
+      ?`<img src="${r.photoURL}" alt="${r.name}" style="width:100%;height:100%;object-fit:cover">`
+      :`<span style="font-size:18px">👤</span>`;
+    const dt=r.createdAt?.seconds?new Date(r.createdAt.seconds*1000).toLocaleDateString('en-IN'):'—';
+    return `<div class="rc" id="rc-${r._id}">
+      <div class="rc-hdr">
+        <div class="rc-av">${ph}</div>
+        <div>
+          <div class="rc-name">${r.name||'—'}</div>
+          <div class="rc-meta">Class ${r.cls||'?'}-${r.section||'?'} · Roll: ${r.rollNo||'?'}</div>
+          <div class="rc-meta">${dt}</div>
+        </div>
+      </div>
+      <div class="rc-det">
+        <div><span>Father:</span> ${r.father||'—'}</div>
+        <div><span>Mother:</span> ${r.mother||'—'}</div>
+        <div><span>DOB:</span> ${fmtDOB(r.dob)||'—'} &nbsp;|&nbsp; <span>Mob:</span> ${r.mobile||'—'}</div>
+        <div><span>Address:</span> ${(r.address||'—').substring(0,40)}</div>
+      </div>
+      <div class="rc-fn">📁 ${r.filename||r._id}</div>
+      <div class="rc-acts">
+        <button class="btn btn-pr btn-sm" onclick="openEdit('${r._id}')">✏️ Edit</button>
+        <button class="btn btn-dg btn-sm" onclick="openDel('${r._id}')">🗑️ Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterDash(){
+  const q=document.getElementById('s-search').value.toLowerCase();
+  const c=document.getElementById('s-cls').value;
+  renderDash(allRecs.filter(r=>{
+    const mq=!q||[r.name,r.rollNo,r.filename,r.father,r.mother].some(v=>(v||'').toLowerCase().includes(q));
+    const mc=!c||r.cls===c;
+    return mq&&mc;
+  }));
+}
+
+function updateStats(recs){
+  const today=new Date().toLocaleDateString('en-IN');
+  document.getElementById('st-tot').textContent=recs.length;
+  document.getElementById('st-today').textContent=recs.filter(r=>r.createdAt?.seconds&&new Date(r.createdAt.seconds*1000).toLocaleDateString('en-IN')===today).length;
+  document.getElementById('st-cls').textContent=new Set(recs.map(r=>r.cls).filter(Boolean)).size;
+  document.getElementById('st-ph').textContent=recs.filter(r=>r.photoURL).length;
+}
+
+/* ───────────────────────────────────────────
+   FILES VIEW — groups records by File Name,
+   then paginates each file into 3×3 (9 per
+   page) print-ready pages.
+─────────────────────────────────────────── */
+function groupByFile(recs){
+  const groups={};
+  recs.forEach(r=>{
+    const fn=r.filename||'UNNAMED';
+    if(!groups[fn]) groups[fn]={filename:fn,cls:r.cls,section:r.section,address:r.address,students:[]};
+    groups[fn].students.push(r);
+  });
+  return Object.values(groups);
+}
+
+function getFileStudents(filename){
+  return allRecs.filter(r=>r.filename===filename).slice().sort((a,b)=>{
+    const an=parseInt(a.rollNo), bn=parseInt(b.rollNo);
+    if(!isNaN(an)&&!isNaN(bn)&&an!==bn) return an-bn;
+    return (a.rollNo||'').localeCompare(b.rollNo||'');
+  });
+}
+
+function renderFilesGrid(recs){
+  const g=document.getElementById('files-grid');
+  if(!g)return;
+  const list=groupByFile(recs);
+  document.getElementById('files-badge').textContent=`${list.length} File${list.length===1?'':'s'}`;
+  if(!list.length){
+    g.innerHTML=`<div style="grid-column:1/-1" class="empty"><div class="ico">📭</div><h3>No Files Yet</h3><p>Create a new batch to get started.</p><button class="btn btn-pr" style="margin-top:16px" onclick="showTab('generator')">➕ New Batch</button></div>`;
+    return;
+  }
+  g.innerHTML=list.map(f=>{
+    const pages=Math.ceil(f.students.length/9);
+    return `<div class="rc" style="border-left-color:var(--ac)">
+      <div class="rc-hdr">
+        <div class="rc-av" style="font-size:20px">📁</div>
+        <div>
+          <div class="rc-name">${f.filename}</div>
+          <div class="rc-meta">Class ${f.cls||'?'}-${f.section||'?'} · ${f.students.length} Student${f.students.length===1?'':'s'} · ${pages} Page${pages===1?'':'s'}</div>
+        </div>
+      </div>
+      <div class="rc-det"><div><span>Address:</span> ${(f.address||'—').substring(0,55)}</div></div>
+      <div class="rc-acts">
+        <button class="btn btn-pr btn-sm" onclick="openFile('${f.filename}')">📂 Open</button>
+        <button class="btn btn-ac btn-sm" onclick="genFilePDF('${f.filename}')">📥 Full PDF</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openFile(filename){
+  curFile=filename; curPage=1;
+  showTab('filedetail');
+  renderFileDetail();
+}
+
+function goPage(p){ curPage=p; renderFileDetail(); }
+
+function renderFileDetail(){
+  if(!curFile)return;
+  const students=getFileStudents(curFile);
+  if(!students.length){ toast('That file has no students left','err'); curFile=null; showTab('files'); return; }
+  const totalPages=Math.ceil(students.length/9);
+  if(curPage>totalPages) curPage=totalPages;
+
+  document.getElementById('fd-title').textContent=curFile;
+  document.getElementById('fd-badge').textContent=`${students.length} Students · Page ${curPage}/${totalPages}`;
+
+  const ptabs=document.getElementById('fd-pagetabs');
+  ptabs.innerHTML=`<label>📄 Page:</label>`+Array.from({length:totalPages},(_,i)=>i+1).map(p=>
+    `<button class="stab${p===curPage?' active':''}" onclick="goPage(${p})">Page ${p} ${p===totalPages&&students.length%9!==0?`(${students.length-(totalPages-1)*9})`:'(9)'}</button>`
+  ).join('');
+
+  const pageStudents=students.slice((curPage-1)*9,curPage*9);
+  const com={cls:students[0].cls,sec:students[0].section,addr:students[0].address};
+  const grid=document.getElementById('fd-grid');
+  grid.innerHTML=pageStudents.map(r=>{
+    const s={...r,photoB64:r.photoURL||null};
+    return `<div class="fc-item">
+      <div class="fc-acts">
+        <button title="Edit" onclick="openEdit('${r._id}')">✏️</button>
+        <button title="Delete" onclick="openDel('${r._id}')">🗑️</button>
+      </div>
+      ${buildCard(s,com,0.85,'fd_'+r._id)}
+    </div>`;
+  }).join('');
+}
+
+function openFileMeta(){
+  if(!curFile)return;
+  const students=getFileStudents(curFile);
+  if(!students.length)return;
+  const f=students[0];
+  setVal('fm-file',f.filename); setVal('fm-cls',f.cls); setVal('fm-sec',f.section); setVal('fm-addr',f.address);
+  openMo('filemeta-mo');
+}
+
+async function saveFileMeta(){
+  if(!fbOk()){toast('Firebase not configured!','err');return;}
+  const newFile=document.getElementById('fm-file').value.trim().toUpperCase();
+  const newCls=document.getElementById('fm-cls').value;
+  const newSec=document.getElementById('fm-sec').value.trim().toUpperCase();
+  const newAddr=document.getElementById('fm-addr').value.trim().toUpperCase();
+  if(!newFile){toast('File name required!','err');return;}
+  const students=getFileStudents(curFile);
+  showLd(`Updating ${students.length} record(s)…`);
+  try{
+    const {db,doc,updateDoc,serverTimestamp}=window._fb;
+    for(const r of students){
+      await updateDoc(doc(db,'id_cards',r._id),{filename:newFile,cls:newCls,section:newSec,address:newAddr,updatedAt:serverTimestamp()});
+      r.filename=newFile; r.cls=newCls; r.section=newSec; r.address=newAddr;
+    }
+    curFile=newFile;
+    hideLd(); closeMo('filemeta-mo');
+    toast('File info updated for all students!','ok');
+    renderDash(allRecs); renderFilesGrid(allRecs); renderFileDetail();
+  }catch(e){ hideLd(); toast('Update failed: '+e.message,'err'); console.error(e); }
+}
+
+/* ───────────────────────────────────────────
+   PDF FOR A GROUP OF (DISTINCT) STUDENTS
+   — used by "Print This Page" (9 cards) and
+   "Generate Full File PDF" (all pages of a file)
+─────────────────────────────────────────── */
+async function genGroupPDF(students,com,fname){
+  showLd(`Generating PDF for ${students.length} student(s)…`);
+  try{
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:[210,297]});
+    const COLS=3,ROWS=3,PER_PAGE=9,CW=54,CH=84,CGAP=3,RGAP=3;
+    const totalW=COLS*CW+(COLS-1)*CGAP, totalH=ROWS*CH+(ROWS-1)*RGAP;
+    const startX=(210-totalW)/2, startY=(297-totalH)/2;
+    const SCALE=638/204;
+    const prz=document.getElementById('prz');
+
+    for(let i=0;i<students.length;i++){
+      const r=students[i];
+      const s={...r,photoB64:r.photoURL||null};
+      updLd(`Rendering ${i+1} of ${students.length}…`);
+      const posOnPage=i%PER_PAGE;
+      if(i>0&&posOnPage===0) pdf.addPage([210,297]);
+      const col=posOnPage%COLS, row=Math.floor(posOnPage/COLS);
+      const x=startX+col*(CW+CGAP), y=startY+row*(CH+RGAP);
+
+      prz.innerHTML=buildCard(s,com,SCALE,'gpdf_'+i);
+      const el=prz.querySelector('.id-card');
+      el.style.position='relative'; el.style.display='block';
+      await waitImgs(el);
+      await new Promise(res=>setTimeout(res,80));
+      const canvas=await html2canvas(el,{scale:1,useCORS:true,allowTaint:true,backgroundColor:null,width:638,height:992,logging:false});
+      const img=canvas.toDataURL('image/jpeg',0.92);
+      pdf.addImage(img,'JPEG',x,y,CW,CH);
+      pdf.setDrawColor(180,180,180); pdf.setLineWidth(0.15);
+      pdf.rect(x,y,CW,CH);
+    }
+    prz.innerHTML=''; hideLd();
+    const outName=`${fname}_${new Date().toISOString().split('T')[0]}.pdf`;
+    pdf.save(outName);
+    toast(`PDF saved: ${outName}`,'ok');
+  }catch(e){ hideLd(); document.getElementById('prz').innerHTML=''; toast('PDF failed: '+e.message,'err'); console.error(e); }
+}
+
+async function genPagePDF(){
+  if(!curFile)return;
+  const students=getFileStudents(curFile).slice((curPage-1)*9,curPage*9);
+  if(!students.length){toast('No students on this page!','err');return;}
+  const com={cls:students[0].cls,sec:students[0].section,addr:students[0].address};
+  await genGroupPDF(students,com,`${curFile}_PAGE${curPage}`);
+}
+
+async function genFilePDF(filename){
+  const fn=filename||curFile;
+  if(!fn)return;
+  const students=getFileStudents(fn);
+  if(!students.length){toast('No students found in this file!','err');return;}
+  const com={cls:students[0].cls,sec:students[0].section,addr:students[0].address};
+  await genGroupPDF(students,com,fn);
+}
+
+/* ───────────────────────────────────────────
+   EDIT
+─────────────────────────────────────────── */
+function openEdit(id){
+  const r=allRecs.find(x=>x._id===id);
+  if(!r)return;
+  editDocId=id;
+  editPhotoB64=r.photoURL||null;
+  editPhotoChanged=false;  // reset: no new photo picked yet
+  // fill shared
+  setVal('em-file',r.filename); setVal('em-cls',r.cls); setVal('em-sec',r.section); setVal('em-addr',r.address||CFG.ADDR_DEFAULT);
+  // fill student
+  setVal('em-name',r.name); setVal('em-roll',r.rollNo); setVal('em-dob',r.dob);
+  setVal('em-mother',r.mother); setVal('em-father',r.father); setVal('em-mobile',r.mobile);
+  // photo
+  const pz=document.getElementById('em-pz');
+  pz.innerHTML=editPhotoB64
+    ?`<img src="${editPhotoB64}" alt="Photo" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0">`
+    :`<div class="pi">📷</div><div class="pt">Change photo</div>`;
+  // reset file input so same file can be re-picked
+  const inp=document.getElementById('em-photo-inp');
+  if(inp) inp.value='';
+  openMo('edit-mo');
+}
+
+async function saveEdit(){
+  const name=document.getElementById('em-name').value.trim();
+  if(!name){toast('Name is required!','err');return;}
+  if(!fbOk()){toast('Backend server not connected!','err');return;}
+  showLd(editPhotoChanged?'Uploading new photo…':'Saving details…');
+  try{
+    const cur=allRecs.find(r=>r._id===editDocId);
+    const payload={
+      filename: document.getElementById('em-file').value.trim().toUpperCase(),
+      cls:      document.getElementById('em-cls').value,
+      section:  document.getElementById('em-sec').value.trim().toUpperCase(),
+      address:  document.getElementById('em-addr').value.trim().toUpperCase(),
+      name:     document.getElementById('em-name').value.trim().toUpperCase(),
+      rollNo:   document.getElementById('em-roll').value.trim().toUpperCase(),
+      dob:      document.getElementById('em-dob').value,
+      mother:   document.getElementById('em-mother').value.trim().toUpperCase(),
+      father:   document.getElementById('em-father').value.trim().toUpperCase(),
+      mobile:   document.getElementById('em-mobile').value.trim(),
+      existingPhotoURL: cur?.photoURL || null,
+      photoB64: (editPhotoChanged && editPhotoB64) ? editPhotoB64 : null
+    };
+
+    const data = await window._api.put('/api/records/'+editDocId, payload);
+    if(!data.success) throw new Error(data.error);
+
+    // Update local cache
+    const idx=allRecs.findIndex(r=>r._id===editDocId);
+    if(idx!==-1) allRecs[idx]={...allRecs[idx],...payload, photoURL: data.photoURL||cur?.photoURL||null};
+
+    hideLd(); closeMo('edit-mo');
+    toast('✅ Record updated!','ok');
+    renderDash(allRecs); updateStats(allRecs);
+    renderFilesGrid(allRecs);
+    if(curFile) renderFileDetail();
+  }catch(e){ hideLd(); toast('Update failed: '+e.message,'err'); console.error(e); }
+}
+
+function handleEditPhoto(ev){
+  const f=ev.target.files[0]; if(!f)return;
+  // Reset the input so the same file can be re-selected if needed
+  ev.target.value='';
+  compressImg(f,600*1024).then(cf=>{
+    const rd=new FileReader();
+    rd.onload=function(re){
+      editPhotoB64=re.target.result;
+      editPhotoChanged=true;  // mark that user picked a new photo
+      const pz=document.getElementById('em-pz');
+      if(pz) pz.innerHTML=`<img src="${editPhotoB64}" alt="Photo" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0">`;
+      toast('Photo ready — click Save Changes to upload','inf');
+    };
+    rd.onerror=function(){ toast('Failed to read photo file','err'); };
+    rd.readAsDataURL(cf);
+  }).catch(err=>{ toast('Photo compression failed: '+err.message,'err'); console.error(err); });
+}
+
+/* ───────────────────────────────────────────
+   DELETE
+─────────────────────────────────────────── */
+function openDel(id){
+  delDocId=id;
+  const r=allRecs.find(x=>x._id===id);
+  document.getElementById('del-name').textContent=`${r?.filename||id} — ${r?.name||''}`;
+  openMo('del-mo');
+}
+async function confirmDelete(){
+  if(!fbOk()){toast('Backend server not connected!','err');return;}
+  showLd('Deleting…');
+  try{
+    const data = await window._api.del('/api/records/'+delDocId);
+    if(!data.success) throw new Error(data.error);
+    allRecs=allRecs.filter(r=>r._id!==delDocId);
+    hideLd(); closeMo('del-mo');
+    toast('✅ Deleted!','ok');
+    renderDash(allRecs); updateStats(allRecs);
+    renderFilesGrid(allRecs);
+    if(curFile) renderFileDetail();
+  }catch(e){ hideLd(); toast('Delete failed: '+e.message,'err'); }
+}
+
+/* ───────────────────────────────────────────
+   BATCH INIT
+─────────────────────────────────────────── */
+function genBId(){
+  const n=new Date();
+  return `BATCH_${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${Math.floor(Math.random()*900+100)}`;
+}
+function init(){
+  batchSz=45; batchId=genBId();
+  document.getElementById('c-bsz').value='45';
+  initStudents(); renderTabs(); renderSForm(0); renderAllPrev();
+  document.getElementById('bid-disp').textContent='Batch: '+batchId;
+}
+function initStudents(){
+  const old=[...students];
+  students=[];
+  for(let i=0;i<batchSz;i++){
+    students.push(old[i]||{name:'',mother:'',father:'',rollNo:'',dob:'',mobile:'',photoB64:null});
+  }
+}
+function resizeBatch(){
+  batchSz=parseInt(document.getElementById('c-bsz').value);
+  initStudents();
+  if(activeSt>=batchSz) activeSt=0;
+  renderTabs(); renderSForm(activeSt); renderAllPrev();
+}
+function resetBatch(){
+  if(!confirm('Reset all student data in this batch?'))return;
+  batchId=genBId();
+  students=[];
+  initStudents();
+  activeSt=0;
+  document.getElementById('c-file').value='';
+  document.getElementById('c-cls').value='';
+  document.getElementById('c-sec').value='';
+  document.getElementById('c-addr').value=CFG.ADDR_DEFAULT;
+  document.getElementById('bid-disp').textContent='Batch: '+batchId;
+  renderTabs(); renderSForm(0); renderAllPrev();
+  toast('Batch reset. New ID: '+batchId,'inf');
+}
+
+/* ───────────────────────────────────────────
+   STUDENT TABS
+─────────────────────────────────────────── */
+function renderTabs(){
+  const c=document.getElementById('stabs'); c.innerHTML='';
+  for(let i=0;i<batchSz;i++){
+    const s=students[i], filled=s.name.trim()!=='';
+    const b=document.createElement('button');
+    b.className='stab'+(i===activeSt?' active':'')+(filled?' filled':'');
+    b.textContent=`S${i+1}${s.name?' : '+s.name.split(' ')[0]:''}`;
+    b.onclick=()=>switchSt(i);
+    c.appendChild(b);
+  }
+}
+function switchSt(idx){ saveActiveSt(); activeSt=idx; renderTabs(); renderSForm(idx); }
+
+function saveActiveSt(){
+  const s=students[activeSt];
+  s.name=gv('si-name'); s.mother=gv('si-mother'); s.father=gv('si-father');
+  s.rollNo=gv('si-roll'); s.dob=gv('si-dob'); s.mobile=gv('si-mobile');
+}
+function gv(id){ const e=document.getElementById(id); return e?e.value:''; }
+function setVal(id,v){ const e=document.getElementById(id); if(e)e.value=v||''; }
+
+/* ───────────────────────────────────────────
+   STUDENT FORM
+─────────────────────────────────────────── */
+function renderSForm(idx){
+  const s=students[idx];
+  const area=document.getElementById('sform');
+  area.innerHTML=`
+    <div class="pr-row" style="margin-bottom:14px">
+      <div class="pz" onclick="triggerPhoto(${idx})" id="pz-${idx}">
+        ${s.photoB64?`<img src="${s.photoB64}" alt="Photo">`:`<div class="pi">📷</div><div class="pt">Click to upload<br>JPG Photo</div>`}
+      </div>
+      <input type="file" id="pi-${idx}" accept="image/*" style="display:none" onchange="handlePhoto(event,${idx})">
+      <div class="pr-det">
+        <div class="fg">
+          <label>Student Name</label>
+          <input type="text" id="si-name" value="${s.name}" placeholder="Full Name" oninput="onSInput()" style="font-weight:700;color:var(--dg)">
+        </div>
+        <div class="fr">
+          <div class="fg"><label>Roll No</label><input type="text" id="si-roll" value="${s.rollNo}" placeholder="001" oninput="onSInput()"></div>
+          <div class="fg"><label>Date of Birth</label><input type="date" id="si-dob" value="${s.dob}" onchange="onSInput()"></div>
+        </div>
+      </div>
+    </div>
+    <div class="fr">
+      <div class="fg"><label>Mother's Name</label><input type="text" id="si-mother" value="${s.mother}" placeholder="Mother Name" oninput="onSInput()"></div>
+      <div class="fg"><label>Father's Name</label><input type="text" id="si-father" value="${s.father}" placeholder="Father Name" oninput="onSInput()"></div>
+    </div>
+    <div class="fr" style="margin-top:4px">
+      <div class="fg"><label>Mobile No</label><input type="tel" id="si-mobile" value="${s.mobile}" placeholder="9876543210" maxlength="10" oninput="onSInput()"></div>
+      <div style="display:flex;align-items:flex-end;gap:8px">
+        <button class="btn btn-sm btn-ol" onclick="clearSt()">🗑️ Clear</button>
+        <button class="btn btn-sm btn-pr" onclick="nextSt()">⏭️ Next</button>
+      </div>
+    </div>
+  `;
+}
+
+function onSInput(){
+  ['si-name','si-mother','si-father','si-roll','si-mobile'].forEach(id=>{
+    const el=document.getElementById(id); if(!el||el.type==='date')return;
+    const p=el.selectionStart; el.value=el.value.toUpperCase(); try{el.setSelectionRange(p,p)}catch(e){}
+  });
+  const s=students[activeSt];
+  s.name=gv('si-name'); s.mother=gv('si-mother'); s.father=gv('si-father');
+  s.rollNo=gv('si-roll'); s.dob=gv('si-dob'); s.mobile=gv('si-mobile');
+  renderTabs(); renderAllPrev();
+}
+
+function clearSt(){
+  students[activeSt]={name:'',mother:'',father:'',rollNo:'',dob:'',mobile:'',photoB64:null};
+  renderSForm(activeSt); renderTabs(); renderAllPrev();
+}
+function nextSt(){ saveActiveSt(); if(activeSt<batchSz-1) switchSt(activeSt+1); }
+
+function updateAllPrev(){ saveActiveSt(); renderAllPrev(); }
+
+/* ───────────────────────────────────────────
+   PHOTO HANDLING
+─────────────────────────────────────────── */
+function triggerPhoto(idx){ document.getElementById(`pi-${idx}`).click(); }
+
+function handlePhoto(ev,idx){
+  const f=ev.target.files[0]; if(!f)return;
+  compressImg(f,500*1024).then(cf=>{
+    const rd=new FileReader();
+    rd.onload=e=>{
+      students[idx].photoB64=e.target.result;
+      const pz=document.getElementById(`pz-${idx}`);
+      if(pz) pz.innerHTML=`<img src="${e.target.result}" alt="Photo">`;
+      renderAllPrev(); toast('Photo uploaded!','ok');
+    };
+    rd.readAsDataURL(cf);
+  });
+}
+
+async function compressImg(file,target){
+  return new Promise(res=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      let w=img.width,h=img.height,mx=800;
+      if(w>mx||h>mx){ if(w>h){h=Math.round(h*(mx/w));w=mx;}else{w=Math.round(w*(mx/h));h=mx;} }
+      canvas.width=w; canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      const go=q=>canvas.toBlob(b=>{ if(b.size<=target||q<0.3)res(new File([b],file.name,{type:'image/jpeg'})); else go(q-.1); },'image/jpeg',q);
+      go(0.85); URL.revokeObjectURL(url);
+    };
+    img.src=url;
+  });
+}
+
+/* ───────────────────────────────────────────
+   COMMON FIELDS
+─────────────────────────────────────────── */
+function getCommon(){
+  return {
+    cls:   document.getElementById('c-cls').value,
+    sec:   document.getElementById('c-sec').value,
+    addr:  document.getElementById('c-addr').value,
+    file:  document.getElementById('c-file').value.trim()
+  };
+}
+
+/* ───────────────────────────────────────────
+   CARD HTML BUILDER
+─────────────────────────────────────────── */
+function fmtDOB(d){
+  if(!d)return''; const dt=new Date(d); if(isNaN(dt))return d;
+  return dt.toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+
+function buildCard(s,com,scale=1,uid=0){
+  const w=Math.round(204*scale), h=Math.round(323*scale);
+  const ph=(s.photoB64||s.photoURL)
+    ?`<img class="c-photo" src="${s.photoB64||s.photoURL}" style="width:${Math.round(62*scale)}px;height:${Math.round(72*scale)}px">`
+    :`<div class="c-photo-ph" style="width:${Math.round(62*scale)}px;height:${Math.round(72*scale)}px">👤</div>`;
+  return `
+<div class="id-card" id="ic-${uid}" style="width:${w}px;height:${h}px;font-size:${scale*10}px">
+  <img class="cbg" src="${CFG.BG}" alt="" onerror="this.style.display='none'">
+  <div class="cc">
+    <div class="c-hdr" style="padding:${6*scale}px ${8*scale}px ${5*scale}px;gap:${6*scale}px;min-height:${58*scale}px">
+      <img class="logo" src="${CFG.LOGO}" alt="" style="width:${38*scale}px;height:${38*scale}px" onerror="this.style.display='none'">
+      <div class="c-hdr-txt">
+        <div class="c-sn c-sn-hi" style="font-size:${10*scale}px">${CFG.SCHOOL_HI}</div>
+        <div class="c-addr" style="font-size:${7*scale}px">रक्सौल, पूर्बी चम्पारन, बिहार</div>
+        <div class="c-badge" style="font-size:${7*scale}px;padding:${2*scale}px ${6*scale}px">IDENTITY CARD</div>
+      </div>
+    </div>
+    <div class="c-body" style="padding:${6*scale}px ${8*scale}px">
+      <div class="c-pr" style="gap:${4*scale}px;margin-bottom:${4*scale}px">
+        ${ph}
+        <div class="c-dets" style="width:100%">
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">NAME</span><span class="cds">:</span><span class="cdv nv" style="font-size:${9*scale}px">${(s.name||'—').toUpperCase()}</span></div>
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">MOTHER</span><span class="cds">:</span><span class="cdv">${(s.mother||'—').toUpperCase()}</span></div>
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">FATHER</span><span class="cds">:</span><span class="cdv">${(s.father||'—').toUpperCase()}</span></div>
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">CLASS</span><span class="cds">:</span><span class="cdv">${com.cls||'—'}</span><span class="cdl" style="min-width:${16*scale}px;margin-left:${4*scale}px">SEC</span><span class="cds">:</span><span class="cdv">${(com.sec||'—').toUpperCase()}</span></div>
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">ROLL NO</span><span class="cds">:</span><span class="cdv">${s.rollNo||'—'}</span></div>
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">D.O.B</span><span class="cds">:</span><span class="cdv">${fmtDOB(s.dob)||'—'}</span></div>
+          <div class="c-dr" style="font-size:${8.5*scale}px"><span class="cdl" style="min-width:${52*scale}px">MOB. NO</span><span class="cds">:</span><span class="cdv">${s.mobile||'—'}</span></div>
+        </div>
+      </div>
+      <div class="c-dr" style="font-size:${8.5*scale}px;margin-top:${2*scale}px">
+        <span class="cdl" style="min-width:${52*scale}px">ADDRESS</span><span class="cds">:</span>
+        <span class="cdv" style="font-size:${7.5*scale}px">${((com.addr||CFG.ADDR_DEFAULT).substring(0,65)).toUpperCase()}</span>
+      </div>
+    </div>
+    <div class="c-ftr" style="padding:${5*scale}px ${8*scale}px ${7*scale}px;min-height:${74*scale}px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:${2*scale}px">
+        <img src="${CFG.SIGN}" alt="" style="height:${20*scale}px;max-width:${60*scale}px;object-fit:contain" onerror="this.style.display='none'">
+        <img src="${CFG.STAMP}" alt="" style="height:${60*scale}px;width:${60*scale}px;object-fit:contain;opacity:.9" onerror="this.style.display='none'">
+        <div class="c-ftr-lbl" style="font-size:${7.5*scale}px">Principal's Signature</div>
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+/* ───────────────────────────────────────────
+   LIVE PREVIEW
+─────────────────────────────────────────── */
+function renderAllPrev(){
+  const com=getCommon();
+  const con=document.getElementById('prev-grid'); con.innerHTML='';
+  for(let i=0;i<batchSz;i++){
+    const w=document.createElement('div'); w.className='ic-wrap';
+    w.innerHTML=`<div class="ic-lbl">S${i+1}</div>${buildCard(students[i],com,1,i)}`;
+    con.appendChild(w);
+  }
+}
+
+/* ───────────────────────────────────────────
+   PDF GENERATION — 9 cards per A4 page (3×3)
+─────────────────────────────────────────── */
+async function generatePDF(){
+  saveActiveSt();
+  const filled=students.filter(s=>s.name.trim());
+  if(!filled.length){toast('Enter at least one student name!','err');return;}
+
+  const fn=document.getElementById('c-file').value.trim()||batchId;
+  const com=getCommon();
+  const fmt=document.getElementById('pdf-fmt').value;
+  const fmts={'a4p':{w:210,h:297,or:'portrait'},'a4l':{w:297,h:210,or:'landscape'}};
+  const F=fmts[fmt]||fmts['a4p'];
+
+  showLd(`Generating PDF for ${filled.length} student(s)…`);
+
+  try{
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:F.or,unit:'mm',format:[F.w,F.h]});
+
+    // Layout: 3 cols × 3 rows = 9 per page
+    // Card size: 54mm × 84mm | gaps: 2mm | margins auto-centered
+    const COLS=3, ROWS=3, PER_PAGE=COLS*ROWS;
+    const CW=54, CH=84, CGAP=3, RGAP=3;
+    const totalW=COLS*CW+(COLS-1)*CGAP;
+    const totalH=ROWS*CH+(ROWS-1)*RGAP;
+    const startX=(F.w-totalW)/2;
+    const startY=(F.h-totalH)/2;
+
+    // Render scale: match card pixel size to 638px wide
+    const SCALE=638/204;
+    const prz=document.getElementById('prz');
+    let pageIdx=0;
+
+    for(let i=0;i<filled.length;i++){
+      const s=filled[i];
+      updLd(`Rendering card ${i+1} of ${filled.length}…`);
+
+      // Determine page position
+      const posOnPage=i%PER_PAGE;
+      if(i>0 && posOnPage===0){ pdf.addPage([F.w,F.h]); pageIdx++; }
+
+      const col=posOnPage%COLS;
+      const row=Math.floor(posOnPage/COLS);
+      const x=startX+col*(CW+CGAP);
+      const y=startY+row*(CH+RGAP);
+
+      // Render card at high res
+      prz.innerHTML=buildCard(s,com,SCALE,'pdf_'+i);
+      const el=prz.querySelector('.id-card');
+      el.style.position='relative'; el.style.display='block';
+      await waitImgs(el);
+      await new Promise(r=>setTimeout(r,80));
+
+      const canvas=await html2canvas(el,{
+        scale:1,useCORS:true,allowTaint:true,
+        backgroundColor:null,width:638,height:992,logging:false
+      });
+      const img=canvas.toDataURL('image/jpeg',0.92);
+      pdf.addImage(img,'JPEG',x,y,CW,CH);
+
+      // Cut guide
+      pdf.setDrawColor(180,180,180); pdf.setLineWidth(0.15);
+      pdf.rect(x,y,CW,CH);
+    }
+
+    prz.innerHTML='';
+    hideLd();
+    const fname=`${fn}_${new Date().toISOString().split('T')[0]}.pdf`;
+    pdf.save(fname);
+    toast(`PDF saved: ${fname}`,'ok');
+  }catch(e){
+    hideLd(); prz.innerHTML='';
+    toast('PDF failed: '+e.message,'err'); console.error(e);
+  }
+}
+
+function waitImgs(el){
+  const imgs=el.querySelectorAll('img');
+  return Promise.all(Array.from(imgs).map(img=>{
+    if(img.complete)return Promise.resolve();
+    return new Promise(r=>{img.onload=r;img.onerror=r;});
+  }));
+}
+
+/* ───────────────────────────────────────────
+   TABS
+─────────────────────────────────────────── */
+function showTab(name){
+  document.querySelectorAll('.tp').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(b=>{
+    if(!b.getAttribute('onclick')?.includes('Logout')&&!b.getAttribute('onclick')?.includes('doLogout')) b.classList.remove('active');
+  });
+  document.getElementById('tab-'+name)?.classList.add('active');
+  document.getElementById('nb-'+name)?.classList.add('active');
+  if(name==='filedetail') document.getElementById('nb-files')?.classList.add('active');
+  if(name==='dashboard'||name==='files') loadRecords();
+}
+
+/* ───────────────────────────────────────────
+   MODALS
+─────────────────────────────────────────── */
+function openMo(id){ document.getElementById(id).classList.add('show'); }
+function closeMo(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.mo').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o) o.classList.remove('show'); }));
+
+/* ───────────────────────────────────────────
+   LOADING / TOAST
+─────────────────────────────────────────── */
+function showLd(m){ document.getElementById('ltxt').textContent=m||'Processing…'; document.getElementById('lov').classList.add('show'); }
+function updLd(m){ document.getElementById('ltxt').textContent=m; }
+function hideLd(){ document.getElementById('lov').classList.remove('show'); }
+function toast(msg,type='inf'){
+  const icons={ok:'✅',err:'❌',inf:'ℹ️'};
+  const c=document.getElementById('tc');
+  const t=document.createElement('div');
+  t.className=`toast ${type}`;
+  t.innerHTML=`${icons[type]||'ℹ️'} ${msg}`;
+  c.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(40px)'; t.style.transition='all .3s'; setTimeout(()=>t.remove(),300); },3500);
+}
+
+/* ───────────────────────────────────────────
+   BOOT
+─────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('lpwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+});
+</script>
+</body>
+</html>
